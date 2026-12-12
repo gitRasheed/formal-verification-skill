@@ -62,7 +62,7 @@ Before calling any finding a real bug:
 1. **Check real-pathway reachability:** Replay any model counterexample step-by-step against the real code and confirm it is reachable through a real public entry point (not only by feeding impossible state to an internal helper). If only reachable internally, label it latent/internal or drop it.
 2. **Filter for real impact:** Prioritize silent data corruption, OOB/memory safety, data loss, deadlocks/races, and crashes/DoS on valid or untrusted inputs. Do not inflate minor exception-type differences already wrapped by callers or preconditions enforced upstream.
 3. **Sweep siblings & dedup upstream:** When a primitive breaks, check sibling callers of the same pattern. On OSS repos, search open and closed issues, open and closed PRs (plus JIRA for Apache repos), and recent commits/backports before calling a bug new. Never file issues or PRs upstream without explicit user approval.
-4. **Report plainly and honestly:** State the claim, harm, and counterexample as concrete steps in the code's own terms so the reader doesn't need to know the verifier's syntax. Match claim strength strictly to what actually ran (unbounded proof vs bounded check with its exact bounds). Do not edit product code unless asked.
+4. **Report plainly and honestly:** State the claim, harm, and counterexample as concrete steps in the code's own terms so the reader doesn't need to know the verifier's syntax. Match claim strength strictly to what actually ran, including the bounds, platforms and configurations verified. Do not edit product code unless asked.
 
 ## 7. CI integration
 
