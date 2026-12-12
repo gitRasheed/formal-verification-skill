@@ -47,6 +47,8 @@ When proving or auditing Lean 4 theorems:
 
 ## 5. Prove the check can fail
 
+Before treating a proof as evidence of correctness, ask what incorrect implementation would make the theorem false.
+
 Before trusting a green check, mutate the **real implementation** (or model under test, reverting all mutants before finishing; note that model-only mutants test the spec rather than shipped code) while keeping the spec frozen:
 - Run domain mutants one at a time (so an easy kill does not mask a weaker property): flip guards, always reject, corrupt untouched state, flip only the observable output/effect (not internal state or timers), return a constant/unbounded value, drop a side effect, remove a lock/CAS, or replay a past bug.
 - Credit a mutant or negative control only when the intended verifier runs and reports the expected named property, invariant, or kernel rejection reason (never count a syntax/build error, missing file, timeout, or an earlier unit test before the verifier ran), and confirm mutated code actually ran.
