@@ -1,6 +1,6 @@
-# formal-proof
+# formal-verification
 
-[Formal Proof](skills/formal-proof/SKILL.md) helps coding agents verify a claim and explain exactly what the evidence covers. Use it to check a protocol, verify an implementation or prove a theorem in Lean 4.
+[Formal Verification](skills/formal-verification/SKILL.md) helps coding agents verify a claim and explain exactly what the evidence covers. Use it to check a protocol, verify an implementation or prove a theorem in Lean 4.
 
 ## How it works
 
@@ -13,13 +13,13 @@
 ## Install and use
 
 ```bash
-npx skills add https://github.com/gitRasheed/formal-proof-skill --skill formal-proof -g
+npx skills add https://github.com/gitRasheed/formal-verification-skill --skill formal-verification -g
 ```
 
-Add `-a claude-code`, `-a codex`, or `-a antigravity` for a single harness. Run it with `/formal-proof` or `$formal-proof`, optionally scoped to a path or area:
+Add `-a claude-code`, `-a codex`, or `-a antigravity` for a single harness. Run it with `/formal-verification` or `$formal-verification`, optionally scoped to a path or area:
 
 ```text
-/formal-proof src/consensus
+/formal-verification src/consensus
 ```
 
-Works well alongside [state-audit](https://github.com/gitRasheed/state-audit-skill): map implicit state machines with `/state-audit`, then verify concurrency or invariant claims with `/formal-proof`.
+Works well alongside [state-audit](https://github.com/gitRasheed/state-audit-skill): map implicit state machines with `/state-audit`, then verify concurrency or invariant claims with `/formal-verification`.

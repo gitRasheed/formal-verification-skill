@@ -1,9 +1,9 @@
 ---
-name: formal-proof
+name: formal-verification
 description: "Use for formal verification of invariants, concurrent protocols, arithmetic and unsafe code, or for proving and auditing Lean 4 theorems. Covers TLA+, Quint, Kani, ESBMC, Verus, OpenJML, Lean and Mathlib. Use when escalating a state-audit finding. Skip routine unit, UI and CRUD tests."
 ---
 
-# Formal Proof
+# Formal Verification
 
 ## 1. Define the claim
 
