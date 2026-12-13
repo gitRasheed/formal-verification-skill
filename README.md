@@ -1,16 +1,14 @@
 # formal-proof
 
-A coding-agent skill for formal verification: model checking (`TLA+`/`Quint`, `Kani`, `ESBMC`, `loom`/`Lincheck`), deductive verification (`Verus`, `OpenJML`), and `Lean 4` theorem proving.
-
-Built for frontier coding agents to verify concurrency protocols, state machines, arithmetic/unsafe kernels, and mathematical theorems without falling for fake `exit 0` passes or pedantic LLM bug reports.
+[Formal Proof](skills/formal-proof/SKILL.md) helps coding agents verify a claim and explain exactly what the evidence covers. Use it to check a protocol, verify an implementation or prove a theorem in Lean 4.
 
 ## How it works
 
-1. **Go straight to the right verifier.** Picks the formal tool that settles the claim (`TLA+`/`Quint` for protocols and concurrency, `Kani`/`ESBMC` for bounded code checks, `Verus`/`OpenJML`/`Lean 4` for unbounded proofs) instead of wasting turns warming up on weaker checks.
-2. **Never trust `exit 0` alone.** Guards against real silent-pass traps: Kani vacuous `assume` sentinels, Verus `--no-verify`/`#[verifier::external]`, ESBMC unwinding/nondet traps, TLC trace-validation `rc 12` ambiguity, Quint `[ok]` vs exhaustive TLC, and a 5-layer Lean 4 kernel/axiom/comparator gate.
-3. **Prove every check can fail.** Mutates the implementation against the frozen spec before trusting a green pass, catching vacuous invariants and mirror specs.
-4. **Separate real bugs from LLM noise.** Replays counterexamples against real public entry points, filters for real impact (data loss, corruption, memory safety, races), sweeps sibling callers, and deduplicates against upstream issues and PRs.
-5. **Fits into CI cleanly.** Integrates into existing formal CI checks (diffing covered code to tell drift from bugs), or runs cleanly first and asks whether to wire the checks into CI or remove the scratch files.
+1. **Define the claim.** Derive the property from the requirements and keep it fixed while checking the implementation.
+2. **Check what ran.** Contradictory assumptions can leave a Kani assertion unreachable even when verification succeeds. Check the named coverage goals. For TLA+ and Quint, distinguish sampled traces from exhaustive exploration of a finite model.
+3. **Challenge the check.** Introduce a plausible defect and confirm the intended property catches it. A one-element input cannot expose a reversed comparison in a sort.
+4. **Audit Lean proofs.** Check the statement, build the relevant modules, inspect dependencies and replay the proof. For frozen challenges, compare the final statement with the original.
+5. **Report the scope.** Explain the bounds, platforms and configurations checked. Replay model counterexamples against the implementation before claiming a product defect.
 
 ## Install and use
 

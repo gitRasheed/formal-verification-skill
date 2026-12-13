@@ -1,70 +1,59 @@
 ---
 name: formal-proof
-description: "Formally verify critical invariants, concurrency protocols, arithmetic/unsafe kernels, and Lean 4 theorems using model checking (TLA+/Quint, Kani, ESBMC, loom/Lincheck/Fray) and deductive/theorem provers (Verus, OpenJML, Lean 4), with anti-cheating verdict gates, real-bug triage, and CI integration. Use for /formal-proof, 'formally verify this', 'model-check this protocol', 'prove this invariant', Lean 4 proving/auditing, or escalating a state-audit hazard. Not for routine unit, UI, or CRUD tests."
+description: "Use for formal verification of invariants, concurrent protocols, arithmetic and unsafe code, or for proving and auditing Lean 4 theorems. Covers TLA+, Quint, Kani, ESBMC, Verus, OpenJML, Lean and Mathlib. Use when escalating a state-audit finding. Skip routine unit, UI and CRUD tests."
 ---
 
 # Formal Proof
 
-Formally verify high-stakes promises where example tests fall short: concurrency races, retries, distributed protocols, integer/index arithmetic, memory/unsafe kernels, and mathematical theorems. Jump straight to the right formal verifier, prove every check can fail before trusting a pass, never trust exit code `0` alone, and separate real bugs from pedantic noise.
+## 1. Define the claim
 
-## 1. Scope & reuse first
+- Derive invariants, theorem statements and relationships between constants from requirements before inspecting implementation details where practical. Freeze the spec. Never weaken a property or assume away a case to make a check pass.
+- For a mathematical theorem in Lean, go to §4 and report the result with its hypotheses.
+- For implementation claims, identify the code and inputs covered. Extend existing specs, harnesses and proofs. Compare covered code with the last verified revision, including moved functions, new writers and changes to state fields or constants. Distinguish model drift from an intentional contract change or a defect.
+- Map modeled transitions to their implementations. Check that the state shape and constants still match. Compare traces against the real public API using independently derived expectations. A proof over rationals leaves floating-point behavior to check. If a faithful model or extracted kernel is impractical, use runtime tests or fuzzing and say what remains unproved.
 
-- **Reuse existing checks first.** Look for existing TLA+/Quint specs, Kani/ESBMC/Verus/OpenJML harnesses, `loom`/Lincheck checks, Lean modules, or CI jobs running them, and extend what exists.
-- **Check drift before trusting existing checks.** If covered code changed since the check was last verified, diff the covered files (including moved functions and new writers to guarded state) and separate stale/drifted checks from intentional promise changes (backed by docs/tests/commits) and real bugs. Pin state structure (active fields and record shape) alongside constants so deleted or added mechanics cannot drift silently while proofs stay green.
-- **Freeze specs before proving.** Derive invariants, required relations between constants (before measuring values from code, so measured agreement cannot mirror an inverted constant), and theorem statements from docs and requirements before reading implementation details when practical, then map implementation transitions citing `symbol (path)`; treat any contract-vs-code discrepancy as a candidate finding before a checker even runs. Never weaken a property, assumption, or invariant to make a check pass.
-- **Be honest about what formal tools can touch.** If the target is huge I/O, reflection, or STL/JDK-heavy code that no verifier can run on directly, either model its protocol/state machine in TLA+, extract a faithful small kernel, or stop and say it belongs to runtime testing/fuzzing rather than faking a toy model. A proof of an abstract model or extracted kernel (or of integer/rational arithmetic standing in for float code) says nothing about abstracted transitions or surrounding glue: check those against real execution traces or a stateful public-API check over corresponding bounds, using expected outcomes derived independently of the code under check, and report that part as tested, not proved.
+## 2. Choose a verifier
 
-## 2. Choose the right formal verifier (agent's discretion)
+Use TLA+ or Quint for protocols, loom, Lincheck or Fray for thread interleavings, Kani or ESBMC for bounded code checks, and Verus, OpenJML or Lean for deductive proofs. Before enumerating a finite domain, count combinations across all inputs.
 
-Go directly to the tool that settles the claim without wasting turns warming up on weaker checks:
-- **Concurrency & protocols (any language):** `TLA+` / `Quint` model checking (check abstracted behavior against real traces or a stateful public-API check over corresponding inputs and outcomes) for distributed/async protocols; `loom` (Rust), `Lincheck` / `Fray` (JVM), or `testing/synctest` (Go) for in-process thread interleavings.
-- **Bounded code verification:** `Kani` (Rust), `ESBMC` (small C/C++ kernels), or exhaustive brute-force over small finite domains (e.g. 32-bit math).
-- **Unbounded proofs:** `Verus` (pure Rust cores), `OpenJML` (small pure Java math kernels), or `Lean 4` (mathematical/algorithmic proofs and Lean/Mathlib repos).
+## 3. Check what ran
 
-For finite protocol models in Quint or TLA+, verify exhaustively with TLC rather than relying on random simulation or bounded Apalache alone.
+Inspect the verifier’s own exit status, even through a pipeline. Check the output for the intended targets, properties, bounds and skipped checks.
 
-## 3. Silent exit-0 traps & verdict gates
+- **Kani.** Contradictory assumptions can yield `SUCCESSFUL` with unreachable assertions. Place `kani::cover!` after the assumptions and check every expected cover by name. Require zero failed checks. Replay counterexamples as tests.
+- **Verus.** Use `--no-cheating` where supported. Check that the verified count is positive and covers the intended functions with zero errors. Inspect vacuous postconditions, contradictory preconditions, `external_body` and differences between verified and shipped code.
+- **ESBMC.** Keep unwinding assertions enabled. Check that the target body is present in the verification build and a reachable `assert(false)` probe fails. Report any loops whose bounds were insufficient.
+- **TLA+ and Quint.** Distinguish simulation, bounded exploration and exhaustive checking of a finite model. For Quint, check the backend and bounds behind `[ok]`. For tractable finite models, prefer exhaustive TLC exploration. State the model constraints. Keep separately observable actions distinct, including lock releases.
+- **TLC.** For exhaustive search, confirm completion with an empty queue. Investigate unexpected zero coverage (`0:0`) and test reachability with a probe. Keep deadlock checks enabled for blocking protocols (`-deadlock` disables them). Avoid `SYMMETRY` for liveness. If progress depends on fairness, remove that assumption and look for a counterexample. When a probe deliberately violates an invariant, check its name. Exit `12` can also signal a different violation.
+- **Concurrency.** Check which schedules and memory behaviors the tool explores. Even synchronized accesses can occur in the wrong order. Label any delays injected to reproduce a failure.
 
-Inspect structured verifier outputs, execution reach, and direct exit codes (never masked through a pipe):
+## 4. Lean 4 and Mathlib
 
-- **Kani:** Contradictory `assume` exits `0` and prints `SUCCESS` on `assert!`. Place a reachability sentinel (`kani::cover!`) after all `assume`s, run with timeouts/memory caps, and verify each expected cover is satisfied by name (not just count) with zero failed checks. Use concrete playback to turn counterexamples into unit tests.
-- **Verus:** Run with `--no-cheating` and structured output, confirming `verified > 0` and zero errors. Watch for `--no-verify` (exits `0` with `verified: 0`), `ensures true`, contradictory `requires`, `#[verifier::external]` hiding target code, or `#[cfg(verus_only)]` split-brain code.
-- **ESBMC:** Never pass `--no-unwinding-assertions`. Verify a reachable `assert(false)` probe fails (contradictory `__ESBMC_assume` exits `0`), and make sure extracted kernels actually compile the target body (missing definitions silently become nondeterministic).
-- **TLA+ / TLC & Quint:** Model each lock release as its own step and confirm zero states left on queue, no silent `0:0` dead actions under coverage, and both a reachability probe and a seeded-bug config fail as expected. TLC's `-deadlock` disables deadlock detection; never pass it for blocking or channel protocols. For liveness properties, verify that removing fairness yields a stuttering counterexample. `SYMMETRY` is sound for safety only, not liveness. In TLC trace validation, both a pass and a safety violation can return exit code `12`, so distinguish them by the violated invariant name and verify bad traces are rejected. Quint prints identical `[ok]` for random sampling and exhaustive TLC, so verify which backend actually ran.
-- **Concurrency checkers (`Lincheck` / `Fray` / `go test -race`):** `Lincheck` and `Fray` do not catch `notify` lost wakeups or missing `volatile`; `go test -race` misses lock-valid atomic semantic races. Confirm scheduling races against real code (or clearly label delay-injected repros).
+Preserve frozen statements, toolchain and lockfiles. Check whether the hypotheses can hold together. Look for unintended arithmetic such as truncated `Nat` subtraction, division by zero or `1 / 2` evaluated in `Nat`. If the statement is false or misformalized, present the counterexample or discrepancy before changing anything.
 
-## 4. Lean 4 & Mathlib
+1. Build every module in scope explicitly. A successful default build can miss a module or leave a `sorry` warning.
+2. Check `#print axioms` on each claimed theorem against the allowed set (normally `propext`, `Classical.choice`, `Quot.sound`). Reject `sorryAx` and unapproved dependencies, including those introduced by `native_decide`. Inspect propositions supplied as arguments separately.
+3. Scan the relevant modules and local dependencies for `sorry`, `admit`, new axioms and disabled kernel checks such as `debug.skipKernelTC`. For executable claims, inspect whether `opaque`, `partial`, `unsafe`, `@[implemented_by]` or `@[extern]` leave a gap between the logical definition and the code that runs.
+4. Replay the relevant modules with `lake env leanchecker` when available. When setting up or auditing the checker, confirm it rejects a known invalid proof.
+5. For frozen challenges, compare statements with `lake comparator` where configured. Otherwise check the full set of frozen spec paths and their contents against the baseline.
 
-When proving or auditing Lean 4 theorems:
-- **Keep statements frozen:** Never edit frozen statement files, `lean-toolchain`, or lockfiles. If a statement is false or misformalized, stop and present evidence (`¬ target`, counterexample, or inconsistent hypotheses).
-- **Audit the statement before proving:** Confirm hypotheses are satisfiable (not vacuously false) and check for unguarded totalized junk values (`Nat.sub` truncation, `/ 0 = 0`, integer `x ^ (1 / 2)`). For algorithmic specs, verify broken implementations are rejected.
-- **Don't trust `lake build` exit `0` or LSP output alone.** Before calling a proof done, verify:
-  1. Full module build of every promoted module.
-  2. Source scan for forbidden constructs (`sorry`, `sorryAx`, `admit`, `axiom`, unallowlisted `native_decide` or `decide +native`, `opaque`, `debug.*` options such as `skipKernelTC`, `@[implemented_by]`, `@[extern]`, `unsafe`, `partial`) because `#print axioms` misses `@[implemented_by]` on `unsafe def` and kernel-bypass options.
-  3. `#print axioms` whitelist (`{propext, Classical.choice, Quot.sound}`) over every promoted theorem (whitelist, not blacklist: `native_decide` can emit per-use axiom names), plus any unproved proposition hypotheses taken as arguments.
-  4. Kernel replay (`lake env leanchecker`) with a negative control (such as a kernel-bypassed theorem that `#print axioms` misses) when available.
-  5. Frozen statement comparison (`lake comparator`, kept under `$HOME` to avoid bubblewrap path masking, or a hash check of both the full set of frozen spec paths and their contents on older toolchains).
-
-## 5. Prove the check can fail
+## 5. Challenge implementation claims
 
 Before treating a proof as evidence of correctness, ask what incorrect implementation would make the theorem false.
 
-Choose verification bounds that allow the bugs you're looking for to occur. A single-element list cannot expose a sorting bug.
+Choose verification bounds that allow the bugs you're looking for to occur. A single-element list cannot expose a reversed comparison.
 
-Before trusting a green check, mutate the **real implementation** (or model under test, reverting all mutants before finishing; note that model-only mutants test the spec rather than shipped code) while keeping the spec frozen:
-- Run domain mutants one at a time (so an easy kill does not mask a weaker property): flip guards, always reject, corrupt untouched state, flip only the observable output/effect (not internal state or timers), return a constant/unbounded value, drop a side effect, remove a lock/CAS, or replay a past bug.
-- Credit a mutant or negative control only when the intended verifier runs and reports the expected named property, invariant, or kernel rejection reason (never count a syntax/build error, missing file, timeout, or an earlier unit test before the verifier ran), and confirm mutated code actually ran.
-- Avoid vacuous and mirror specs: for stateful transitions, check when success is required and what may change on each outcome (frame and rollback where promised), since success-only postconditions pass an always-reject implementation; never derive expected values from a sibling path that may share the bug.
+- Mutate the real code one change at a time. Keep the spec fixed and revert your mutations afterwards. Mutating only the model tests the spec. Check the implementation separately.
+- Try an inverted guard, a missing effect or lock, or a past defect. For stateful operations, change only the observable output or corrupt state that should stay untouched.
+- Confirm the mutant ran and the intended verifier rejected it for the expected named property or reason. Build errors, timeouts and failures in earlier tests don’t count.
+- Check when success is required and what may change on success or failure, including rollback. Success-only postconditions can let an implementation reject every input. Avoid deriving expected values from a sibling path that could share the bug.
 
-## 6. Real bugs vs. pedantic LLM noise
+## 6. Assess and report findings
 
-Before calling any finding a real bug:
-1. **Check real-pathway reachability:** Replay any model counterexample step-by-step against the real code and confirm it is reachable through a real public entry point (not only by feeding impossible state to an internal helper). If only reachable internally, label it latent/internal or drop it.
-2. **Filter for real impact:** Prioritize silent data corruption, OOB/memory safety, data loss, deadlocks/races, and crashes/DoS on valid or untrusted inputs. Do not inflate minor exception-type differences already wrapped by callers or preconditions enforced upstream.
-3. **Sweep siblings & dedup upstream:** When a primitive breaks, check sibling callers of the same pattern. On OSS repos, search open and closed issues, open and closed PRs (plus JIRA for Apache repos), and recent commits/backports before calling a bug new. Never file issues or PRs upstream without explicit user approval.
-4. **Report plainly and honestly:** State the claim, harm, and counterexample as concrete steps in the code's own terms so the reader doesn't need to know the verifier's syntax. Match claim strength strictly to what actually ran, including the bounds, platforms and configurations verified. Do not edit product code unless asked.
+Replay model counterexamples through a public entry point. State what makes the failure reachable and what breaks. Label internal-only or model-only findings. Check sibling callers and prior reports before claiming novelty.
 
-## 7. CI integration
+Match claim strength strictly to what actually ran, including the bounds, platforms and configurations verified. Distinguish what you proved from what you tested. Do not edit product code unless asked. Get explicit approval before posting upstream.
 
-- **If formal verification CI already exists in the repo:** integrate new harnesses, models, or proofs directly into the existing setup and keep any covered-files/sync-commit note current.
-- **If no formal verification CI exists yet:** keep exploratory runs clean and non-invasive by default. When done (or after fixing a confirmed bug), offer the user a simple choice: wire the checks into the repo's CI (fast bounded checks on PR, heavier model-checking sweeps nightly) or remove the scratch files. Do not generate nested project-local meta-skills.
+## 7. CI
+
+Extend existing verification jobs and keep their coverage records current. Otherwise keep experiments isolated and offer to integrate the checks or remove the scratch files.
