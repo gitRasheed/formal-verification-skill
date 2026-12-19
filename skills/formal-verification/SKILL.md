@@ -1,6 +1,6 @@
 ---
 name: formal-verification
-description: "Use for formal verification of invariants, concurrent protocols, arithmetic and unsafe code, or for proving and auditing Lean 4 theorems. Covers TLA+, Quint, Kani, ESBMC, Verus, OpenJML, Lean and Mathlib. Use when escalating a state-audit finding. Skip routine unit, UI and CRUD tests."
+description: "Use for formal verification of invariants, concurrent protocols, arithmetic and unsafe code, or for proving and auditing Lean 4 theorems. Covers TLA+, Quint, Kani, ESBMC, Verus, OpenJML, Lean and Mathlib. Use when escalating a state-audit finding or changing proof bounds, solvers or slow harnesses. Skip routine unit, UI and CRUD tests."
 ---
 
 # Formal Verification
@@ -19,6 +19,8 @@ Use TLA+ or Quint for protocols, loom, Lincheck or Fray for thread interleavings
 ## 3. Check what ran
 
 Inspect the verifier’s own exit status, even through a pipeline. Check the output for the intended targets, properties, bounds and skipped checks.
+
+- Time each harness, verify which solver ran, and prove any bound reduction preserves the property.
 
 - **Kani.** Contradictory assumptions can yield `SUCCESSFUL` with unreachable assertions. Place `kani::cover!` after the assumptions and check every expected cover by name. Require zero failed checks. Replay counterexamples as tests.
 - **Verus.** Use `--no-cheating` where supported. Check that the verified count is positive and covers the intended functions with zero errors. Inspect vacuous postconditions, contradictory preconditions, `external_body` and differences between verified and shipped code.
